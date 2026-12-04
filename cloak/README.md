@@ -1,0 +1,103 @@
+# Cloak
+
+A native iOS app (SwiftUI, iOS 17+) that makes your iPhone and your other devices appear to be somewhere else.
+
+## What it changes, and what it can't
+
+| Location signal | Who uses it | Cloak |
+|---|---|---|
+| **IP address** | Websites, streaming services, ad networks, IP lookups, most apps' region checks | ✅ Changed. All traffic goes through a WireGuard server in the city you pick. |
+| **Your other devices' IPs** | Same, on your Mac, PC, iPad, Android, Linux, router (and so TVs and consoles) | ✅ Each device gets its own key on every location, shared from the phone as a QR code or `.conf` file. |
+| **GPS** | Maps, Find My, ride-share and other apps that ask for Location Services | ⚠️ Only with a Mac. iOS gives no App Store app a way to override the system GPS. Cloak exports a GPX file for any spot on the map, and Xcode or `pymobiledevice3` applies it to a connected iPhone. |
+
+Kill switch (`includeAllNetworks`) and "always stay cloaked" (on-demand) keep your real IP from leaking. IPv6 is routed into the tunnel too, so it can't leak around it.
+
+## How it fits together
+
+```
+iPhone (Cloak app) ──WireGuard──▶  your server in Tokyo   ──▶ internet sees Tokyo
+Mac / PC / router  ──WireGuard──▶  your server in London  ──▶ internet sees London
+```
+
+- **Cloak** (app target): map, location picker, device manager, settings and GPX exporter.
+- **CloakTunnel** (Network Extension, packet tunnel): runs WireGuard through [WireGuardKit](https://git.zx2c4.com/wireguard-apple).
+- **server/setup-cloak-server.sh**: turns any $4–6/month Ubuntu or Debian VPS into a location. It pre-creates device slots (slot 0 is the iPhone; slots 1 and up are other devices) and prints one JSON file the app imports. No account system or backend needed.
+
+## 1. Create a location (once per city)
+
+Rent a small Ubuntu server in the city you want (DigitalOcean, Vultr, Hetzner, Linode, Lightsail…), then:
+
+```bash
+scp server/setup-cloak-server.sh root@SERVER_IP:
+ssh root@SERVER_IP
+sudo bash setup-cloak-server.sh --city "Tokyo" --country JP --lat 35.68 --lon 139.69
+```
+
+This writes `/root/cloak-server.json`. Copy it to your iPhone (AirDrop, Files, or copy and paste) and import it under **Locations ▸ +**. The file holds private keys, so treat it like a password.
+
+Afterwards on the server:
+
+- `sudo cloak add-peers 5`: more device slots (import the JSON again)
+- `sudo cloak bundle`: print the JSON again
+- `sudo cloak status`: see which devices are connected
+
+If your cloud provider has its own firewall, allow inbound **UDP 51820**.
+
+## 2. Build the app
+
+Requirements: a Mac with Xcode 15+, [XcodeGen](https://github.com/yonaskolb/XcodeGen), Go (WireGuardKit compiles wireguard-go), and a **paid Apple Developer account**, because Network Extensions don't work with a free account.
+
+```bash
+brew install xcodegen go
+cd cloak
+xcodegen            # generates Cloak.xcodeproj, Info.plists and entitlements
+open Cloak.xcodeproj
+```
+
+1. In `project.yml`, set `DEVELOPMENT_TEAM` to your Team ID (or pick your team in Signing & Capabilities). Change the `com.altairlabs.cloak` bundle IDs if you need to.
+2. Xcode resolves the WireGuardKit package. The `WireGuardGoBridge` target runs `scripts/build-wireguard-go.sh`, which builds `libwg-go.a` before the tunnel extension links.
+3. Run on a real iPhone (packet tunnels don't run in the Simulator). The first time you connect, iOS asks to add a VPN configuration. Tap **Allow**.
+
+If the WireGuardGoBridge step fails with "checkout not found", choose **File ▸ Packages ▸ Resolve Package Versions** and build again.
+
+## 3. Your other devices
+
+**Devices ▸ +** adds a device and gives it a slot. Its page shows a QR code and a shareable `.conf` file for each location, plus setup steps for that platform (WireGuard app on Mac, Windows, iOS, Android or Linux, or your router's VPN client).
+
+Add your **router** to cloak everything on your Wi-Fi at once, including smart TVs and consoles that can't run a VPN themselves.
+
+On those devices you switch locations in their own WireGuard app. Switching them all from the phone would need a central relay server, which isn't built yet.
+
+## GPS (with a Mac)
+
+**Settings ▸ GPS location**: search for a place or tap the map, then export a GPX file. Then:
+
+- **Xcode:** connect the iPhone, turn on Developer Mode, run Cloak from Xcode, then choose **Debug ▸ Simulate Location ▸ Add GPX File…**
+- **No Xcode:** `pip install pymobiledevice3`, then `sudo pymobiledevice3 developer dvt simulate-location set -- LAT LON` (`… clear` to undo).
+
+## Project layout
+
+```
+cloak/
+├── project.yml                     XcodeGen spec (app, tunnel extension, wireguard-go build)
+├── Cloak/
+│   ├── App/CloakApp.swift          entry point + tabs
+│   ├── Models/Models.swift         servers, device slots, device kinds
+│   ├── Services/
+│   │   ├── CloakStore.swift        import/validate server files, devices, persistence
+│   │   ├── TunnelManager.swift     NETunnelProviderManager: connect, hop, disconnect
+│   │   ├── ConfigBuilder.swift     tunnel spec + wg-quick .conf generation
+│   │   └── Utilities.swift         IP-location check, QR codes, GPX export
+│   ├── Views/                      Home (map), Locations, Devices, Settings/GPS
+│   └── Assets.xcassets             app icon, accent colour
+├── CloakTunnel/PacketTunnelProvider.swift   WireGuardKit adapter
+├── Shared/TunnelSpec.swift         app ⇄ extension config contract
+├── server/setup-cloak-server.sh    one-command WireGuard location setup
+└── scripts/build-wireguard-go.sh   used by the WireGuardGoBridge target
+```
+
+## Notes
+
+- A location change only hides what the network reveals. Being signed in to accounts, cookies, your SIM's carrier and your device language can still give away where you are.
+- Respect the terms of the services you use, and the law where you are.
+- App Store review: VPN apps must be published by an organization account, and declare encryption use (WireGuard qualifies for the standard exemption, but answer the export-compliance questions).
