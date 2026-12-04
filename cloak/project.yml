@@ -1,0 +1,92 @@
+name: Cloak
+
+options:
+  bundleIdPrefix: com.altairlabs
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 1
+    SWIFT_VERSION: 5.9
+    # Set this to your Apple Developer Team ID (Network Extensions need a paid account).
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+
+packages:
+  WireGuardKit:
+    url: https://git.zx2c4.com/wireguard-apple
+    exactVersion: 1.0.15-26
+
+targets:
+  Cloak:
+    type: application
+    platform: iOS
+    sources:
+      - Cloak
+      - Shared
+    dependencies:
+      - target: CloakTunnel
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.altairlabs.cloak
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: Cloak/Info.plist
+      properties:
+        CFBundleDisplayName: Cloak
+        UILaunchScreen:
+          UIColorName: AccentColor
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIUserInterfaceStyle: Dark
+    entitlements:
+      path: Cloak/Cloak.entitlements
+      properties:
+        com.apple.developer.networking.networkextension:
+          - packet-tunnel-provider
+
+  CloakTunnel:
+    type: app-extension
+    platform: iOS
+    sources:
+      - CloakTunnel
+      - Shared
+    dependencies:
+      - target: WireGuardGoBridge
+      - package: WireGuardKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.altairlabs.cloak.tunnel
+        TARGETED_DEVICE_FAMILY: "1,2"
+    info:
+      path: CloakTunnel/Info.plist
+      properties:
+        CFBundleDisplayName: Cloak Tunnel
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
+    entitlements:
+      path: CloakTunnel/CloakTunnel.entitlements
+      properties:
+        com.apple.developer.networking.networkextension:
+          - packet-tunnel-provider
+
+  # Builds wireguard-go (libwg-go.a), which WireGuardKit links against.
+  # Needs Go installed on the Mac: `brew install go`.
+  WireGuardGoBridge:
+    type: ""
+    platform: iOS
+    legacy:
+      toolPath: /bin/sh
+      arguments: "$(PROJECT_DIR)/scripts/build-wireguard-go.sh $(ACTION)"
+      passSettings: true
