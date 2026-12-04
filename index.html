@@ -204,7 +204,6 @@ img{display:block}
   <header class="hero">
     <svg width="100%" height="440" viewBox="0 0 1280 440" preserveAspectRatio="xMidYMin slice" style="position: absolute; left: 0; top: 0; pointer-events: none" aria-hidden="true"><g fill="#dfe8ff"><circle cx="795" cy="320" r="1.6" fill-opacity="0.3"></circle><circle cx="1070" cy="334" r="0.9" fill-opacity="0.3"></circle><circle cx="1147" cy="51" r="1.3" fill-opacity="0.4"></circle><circle cx="489" cy="47" r="0.9" fill-opacity="0.3"></circle><circle cx="932" cy="177" r="0.9" fill-opacity="0.65"></circle><circle cx="210" cy="343" r="0.9" fill-opacity="0.65"></circle><circle cx="168" cy="4" r="0.7" fill-opacity="0.4"></circle><circle cx="986" cy="413" r="0.9" fill-opacity="0.4"></circle><circle cx="374" cy="414" r="1.6" fill-opacity="0.4"></circle><circle cx="238" cy="417" r="0.9" fill-opacity="0.65"></circle><circle cx="386" cy="157" r="0.9" fill-opacity="0.4"></circle><circle cx="341" cy="145" r="1.6" fill-opacity="0.3"></circle><circle cx="761" cy="305" r="0.7" fill-opacity="0.5"></circle><circle cx="457" cy="134" r="1.1" fill-opacity="0.4"></circle><circle cx="616" cy="304" r="0.7" fill-opacity="0.5"></circle><circle cx="1241" cy="13" r="1.1" fill-opacity="0.65"></circle><circle cx="31" cy="339" r="1.1" fill-opacity="0.65"></circle><circle cx="739" cy="7" r="0.7" fill-opacity="0.4"></circle><circle cx="796" cy="411" r="0.7" fill-opacity="0.4"></circle><circle cx="1183" cy="405" r="1.1" fill-opacity="0.5"></circle><circle cx="1136" cy="110" r="1.3" fill-opacity="0.3"></circle><circle cx="753" cy="336" r="1.1" fill-opacity="0.5"></circle><circle cx="54" cy="407" r="0.7" fill-opacity="0.4"></circle><circle cx="439" cy="264" r="0.9" fill-opacity="0.5"></circle><circle cx="356" cy="303" r="0.7" fill-opacity="0.5"></circle><circle cx="875" cy="134" r="0.7" fill-opacity="0.4"></circle><circle cx="920" cy="135" r="1.3" fill-opacity="0.4"></circle><circle cx="918" cy="38" r="1.6" fill-opacity="0.65"></circle><circle cx="48" cy="319" r="1.1" fill-opacity="0.5"></circle><circle cx="584" cy="183" r="0.7" fill-opacity="0.3"></circle><circle cx="1021" cy="146" r="0.9" fill-opacity="0.4"></circle><circle cx="1248" cy="244" r="0.9" fill-opacity="0.65"></circle><circle cx="143" cy="189" r="0.9" fill-opacity="0.3"></circle><circle cx="1076" cy="129" r="1.3" fill-opacity="0.4"></circle><circle cx="1242" cy="197" r="1.3" fill-opacity="0.5"></circle><circle cx="614" cy="127" r="1.3" fill-opacity="0.4"></circle><circle cx="150" cy="354" r="1.6" fill-opacity="0.4"></circle><circle cx="800" cy="216" r="1.1" fill-opacity="0.4"></circle><circle cx="121" cy="119" r="1.6" fill-opacity="0.5"></circle><circle cx="88" cy="343" r="1.1" fill-opacity="0.3"></circle><circle cx="968" cy="158" r="1.1" fill-opacity="0.65"></circle><circle cx="343" cy="422" r="1.1" fill-opacity="0.5"></circle><circle cx="829" cy="251" r="0.7" fill-opacity="0.65"></circle><circle cx="699" cy="110" r="1.1" fill-opacity="0.65"></circle><circle cx="373" cy="217" r="1.1" fill-opacity="0.5"></circle><circle cx="354" cy="151" r="1.3" fill-opacity="0.5"></circle><circle cx="1174" cy="77" r="1.3" fill-opacity="0.5"></circle><circle cx="1217" cy="224" r="1.6" fill-opacity="0.4"></circle><circle cx="259" cy="158" r="1.3" fill-opacity="0.5"></circle><circle cx="882" cy="310" r="1.3" fill-opacity="0.4"></circle><circle cx="788" cy="403" r="1.6" fill-opacity="0.65"></circle><circle cx="391" cy="239" r="1.1" fill-opacity="0.3"></circle><circle cx="255" cy="253" r="1.6" fill-opacity="0.4"></circle><circle cx="285" cy="296" r="0.7" fill-opacity="0.65"></circle><circle cx="1246" cy="74" r="0.9" fill-opacity="0.3"></circle><circle cx="409" cy="81" r="0.9" fill-opacity="0.3"></circle><circle cx="533" cy="153" r="1.6" fill-opacity="0.3"></circle><circle cx="754" cy="105" r="1.1" fill-opacity="0.3"></circle><circle cx="451" cy="410" r="1.3" fill-opacity="0.3"></circle><circle cx="879" cy="237" r="0.7" fill-opacity="0.5"></circle><circle cx="128" cy="236" r="1.1" fill-opacity="0.5"></circle><circle cx="1219" cy="353" r="1.3" fill-opacity="0.65"></circle><circle cx="1036" cy="277" r="1.1" fill-opacity="0.65"></circle><circle cx="188" cy="257" r="1.6" fill-opacity="0.65"></circle><circle cx="1218" cy="416" r="1.6" fill-opacity="0.3"></circle><circle cx="452" cy="385" r="0.7" fill-opacity="0.65"></circle><circle cx="144" cy="245" r="1.6" fill-opacity="0.4"></circle><circle cx="419" cy="377" r="1.6" fill-opacity="0.65"></circle><circle cx="551" cy="420" r="1.3" fill-opacity="0.5"></circle><circle cx="614" cy="305" r="1.3" fill-opacity="0.4"></circle></g></svg>
     <div class="stack">
-      <p class="eyebrow">Altair Labs</p>
       <h1 class="display">Small apps, made with care.</h1>
       <p class="lede">Altair Labs is a developer studio making iOS programs for everyday life.</p>
       <div class="ctas">
@@ -426,6 +425,28 @@ function release(e){
 }
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
 
+
+/* "See the apps": glide through the scroll scene so the apps pop out of the phone.
+   Any wheel, touch or key from the person stops the glide where it is. */
+function playApps(e){
+  var cover=document.querySelector('.cover');
+  if(!cover||getComputedStyle(cover).display==='none')return; // small screens: plain jump to the grid
+  if(e)e.preventDefault();
+  var start=scrollY,end=cover.getBoundingClientRect().top+scrollY+cover.offsetHeight-innerHeight;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){scrollTo(0,end);return}
+  var dist=end-start;if(Math.abs(dist)<2)return;
+  var dur=Math.min(3600,Math.max(2000,Math.abs(dist)*2.4)),t0=performance.now(),stop=false;
+  var cancel=function(){stop=true};
+  ['wheel','touchstart','keydown','pointerdown'].forEach(function(t){addEventListener(t,cancel,{once:true,passive:true})});
+  document.documentElement.style.scrollBehavior='auto';
+  (function step(now){
+    if(stop){document.documentElement.style.scrollBehavior='';return}
+    var k=Math.min(1,(now-t0)/dur),ease=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+    scrollTo(0,start+dist*ease);
+    if(k<1)requestAnimationFrame(step);else{document.documentElement.style.scrollBehavior='';['wheel','touchstart','keydown','pointerdown'].forEach(function(t){removeEventListener(t,cancel)})}
+  })(t0);
+}
+document.querySelectorAll('a[href="#apps"]').forEach(function(a){a.addEventListener('click',playApps)});
 })();
 
 </script>
