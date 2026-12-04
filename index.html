@@ -179,6 +179,24 @@ img{display:block}
 .c7 .ph{animation:ph7 104.0s linear infinite}@keyframes ph7{0%,89.085%{opacity:0;scale:.4}89.403%{opacity:1;scale:1.08;animation-timing-function:ease-out}89.576%,96.816%{opacity:1;scale:1}97.105%,100%{opacity:0;scale:1}}.c7 .rl{animation:rl7 104.0s linear infinite}@keyframes rl7{0%,96.807%{opacity:0;scale:.86}97.086%{opacity:1;scale:1.06;animation-timing-function:ease-out}97.259%,99.327%{opacity:1;scale:1}99.808%,100%{opacity:0;scale:.9}}
 @media (prefers-reduced-motion: reduce){.cell .rl{opacity:1}}
 
+/* sheet sections: an iOS segmented control and a horizontally scrolling screenshot strip */
+.seg{position:relative;display:flex;gap:2px;margin:1.25rem 0 0;padding:2px;border-radius:9px;background:rgba(118,118,128,.24)}
+.seg button{flex:1;min-height:1.875rem;padding:0 .75rem;border:0;border-radius:7px;background:none;color:var(--label);font:500 .8125rem/1 var(--font);letter-spacing:-.01em;cursor:pointer;transition:background-color .2s,transform .1s ease-out;-webkit-tap-highlight-color:transparent}
+.seg button:active{transform:scale(.97)}
+.seg button[aria-selected="true"]{background:#636366;font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+.seg-sm{display:inline-flex;margin-top:1.25rem}
+.seg-sm button{flex:none;min-height:1.75rem}
+.s-panel{min-height:23.5rem}
+.shots{display:flex;gap:.75rem;margin:1.125rem -1.75rem 0;padding:0 1.75rem .25rem;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 1.75rem;scrollbar-width:none;touch-action:pan-x pan-y}
+.shots::-webkit-scrollbar{display:none}
+.shot{flex:none;scroll-snap-align:start;display:block;background:#1c1c1e;object-fit:cover}
+.shots-iphone .shot{height:22rem;border-radius:1.625rem}
+.shots-ipad .shot{height:18rem;border-radius:1rem}
+.shots-watch .shot{height:12rem;border-radius:2.25rem}
+.shots-mac .shot{height:13rem;border-radius:.625rem}
+.shot-ph{display:grid;place-items:center;background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.025));box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.shot-ph span{padding:0 1rem;text-align:center;font-size:.8125rem;line-height:1.35;color:var(--label3)}
+
 @keyframes glowmorph{0%{transform:scale(1,1) translateX(0)}50%{transform:scale(1.12,.92) translateX(28px)}100%{transform:scale(.94,1.1) translateX(-28px)}}
 .cover{view-timeline-name:--cover}
 .appmask{position:absolute;inset:-240px;pointer-events:none;-webkit-mask-image:linear-gradient(#000 0 0),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='210' height='438'%3E%3Crect width='210' height='438' rx='41'/%3E%3C/svg%3E");mask-image:linear-gradient(#000 0 0),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='210' height='438'%3E%3Crect width='210' height='438' rx='41'/%3E%3C/svg%3E");-webkit-mask-size:100% 100%,210px 438px;mask-size:100% 100%,210px 438px;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:0 0,50% calc(clamp(760px, 100vh, 1000px) - 126px + 240px);mask-position:0 0,50% calc(clamp(760px, 100vh, 1000px) - 126px + 240px);-webkit-mask-composite:xor;mask-composite:exclude}.appin{position:absolute;inset:240px}.appin>*{pointer-events:auto}
@@ -361,12 +379,13 @@ function originFor(btn){
   return {x:r.left+r.width/2-cx,y:r.top+r.height/2-cy,s:Math.max(.08,r.width/sr.width)};
 }
 
-function fill(a){
-  var h='';
-  h+='<div class="s-head"><img class="s-icon" src="'+esc(a.icon)+'" alt=""><div><h3 class="s-name" id="s-name">'+esc(a.name)+'</h3><div class="s-meta"><span class="chip"><i></i>'+esc(a.tag)+'</span>';
-  if(a.href)h+='<a class="btn btn-fill s-cta" href="'+esc(a.href)+'" target="_blank" rel="noopener">'+esc(a.cta)+'</a>';
-  h+='</div></div></div>';
-  h+='<p class="s-text">'+esc(a.text)+'</p>';
+/* screenshots: put files in screenshots/<app>/<device>-<n>.png and list them here; devices without files show placeholders */
+var DEVICES={pocket:['iphone'],amin:['iphone'],kept:['iphone'],nations:['iphone','ipad'],lately:['iphone','watch'],theft:['iphone'],ascend:['iphone','watch'],cryptify:['iphone']};
+var SHOTS={};
+var DEV={iphone:{label:'iPhone',w:1320,h:2868,ph:3},ipad:{label:'iPad',w:2064,h:2752,ph:2},watch:{label:'Apple Watch',w:422,h:514,ph:2},mac:{label:'Mac',w:2880,h:1800,ph:2}};
+var tab='overview',dev=null;
+function overviewHTML(a){
+  var h='<p class="s-text">'+esc(a.text)+'</p>';
   if(a.more)h+='<p class="s-more">'+esc(a.more)+'</p>';
   if(a.features&&a.features.length){
     h+='<h4 class="s-label">'+esc(a.featTitle||'Features')+'</h4><div class="group">';
@@ -375,13 +394,43 @@ function fill(a){
   }
   (a.sections||[]).forEach(function(f){h+='<h4 class="s-label">'+esc(f.t)+'</h4><div class="group"><div class="row plain"><p style="margin:0;color:var(--label)">'+esc(f.d)+'</p></div></div>'});
   if(a.note)h+='<div class="note"><h4><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'+esc(a.noteTitle||'Privacy')+'</h4><p>'+esc(a.note)+'</p></div>';
-  scroller.innerHTML=h;scroller.scrollTop=0;
+  return h;
 }
+function shotsHTML(){
+  var list=DEVICES[key]||['iphone'],have=SHOTS[key]||{};
+  if(!dev||list.indexOf(dev)<0)dev=list[0];
+  var h='';
+  if(list.length>1){
+    h+='<div class="seg seg-sm" role="tablist" aria-label="Device">';
+    list.forEach(function(d){h+='<button role="tab" data-dev="'+d+'" aria-selected="'+(d===dev)+'">'+DEV[d].label+'</button>'});
+    h+='</div>';
+  }
+  var files=have[dev]||[],m=DEV[dev];
+  h+='<div class="shots shots-'+dev+'">';
+  if(files.length)files.forEach(function(f,n){h+='<img class="shot" src="'+esc(f)+'" alt="'+esc(APPS[key].name)+' on '+m.label+', screenshot '+(n+1)+'" loading="lazy" style="aspect-ratio:'+m.w+'/'+m.h+'">'});
+  else for(var n=0;n<m.ph;n++)h+='<div class="shot shot-ph" style="aspect-ratio:'+m.w+'/'+m.h+'"><span>'+(n===0?'Screenshots coming soon':'')+'</span></div>';
+  h+='</div>';
+  return h;
+}
+function fill(a){
+  var h='';
+  h+='<div class="s-head"><img class="s-icon" src="'+esc(a.icon)+'" alt=""><div><h3 class="s-name" id="s-name">'+esc(a.name)+'</h3><div class="s-meta"><span class="chip"><i></i>'+esc(a.tag)+'</span>';
+  if(a.href)h+='<a class="btn btn-fill s-cta" href="'+esc(a.href)+'" target="_blank" rel="noopener">'+esc(a.cta)+'</a>';
+  h+='</div></div></div>';
+  h+='<div class="seg seg-tabs" role="tablist" aria-label="Sections"><button role="tab" data-tab="overview" aria-selected="'+(tab==='overview')+'">Overview</button><button role="tab" data-tab="shots" aria-selected="'+(tab==='shots')+'">Screenshots</button></div>';
+  h+='<div class="s-panel">'+(tab==='overview'?overviewHTML(a):shotsHTML())+'</div>';
+  scroller.innerHTML=h;
+}
+scroller.addEventListener('click',function(e){
+  var t=e.target.closest('[data-tab]'),d=e.target.closest('[data-dev]');
+  if(t&&t.getAttribute('data-tab')!==tab){tab=t.getAttribute('data-tab');fill(APPS[key]);var b=scroller.querySelector('[data-tab="'+tab+'"]');if(b)b.focus({preventScroll:true})}
+  else if(d&&d.getAttribute('data-dev')!==dev){dev=d.getAttribute('data-dev');fill(APPS[key]);var b2=scroller.querySelector('[data-dev="'+dev+'"]');if(b2)b2.focus({preventScroll:true})}
+});
 
 function show(k,btn){
   var a=APPS[k];if(!a)return;
   if(open&&key===k)return;
-  key=k;trigger=btn;fill(a);
+  key=k;trigger=btn;tab='overview';dev=null;fill(a);scroller.scrollTop=0;
   page.style.transformOrigin='50% '+(scrollY+innerHeight/2)+'px';
   root.hidden=false;open=true;
   document.documentElement.style.overflow='hidden';
@@ -417,13 +466,15 @@ var st=null;
 sheet.addEventListener('pointerdown',function(e){
   if(!open||e.button>0||e.target.closest('a,button:not(.grab)'))return;
   var inHead=!!e.target.closest('.grab');
-  st={id:e.pointerId,y0:e.clientY,base:Y.x,hist:[{y:e.clientY,t:e.timeStamp}],head:inHead,top:scroller.scrollTop<=0,live:false};
+  st={id:e.pointerId,x0:e.clientX,y0:e.clientY,base:Y.x,hist:[{y:e.clientY,t:e.timeStamp}],head:inHead,top:scroller.scrollTop<=0,live:false};
 });
 window.addEventListener('pointermove',function(e){
   if(!st||e.pointerId!==st.id)return;
   var dy=e.clientY-st.y0;
   if(!st.live){
-    if(Math.abs(dy)<10)return;               // hysteresis before committing to a direction
+    var dx=e.clientX-st.x0;
+    if(Math.abs(dy)<10&&Math.abs(dx)<10)return; // hysteresis before committing to a direction
+    if(Math.abs(dx)>Math.abs(dy)){st=null;return} // sideways: let the screenshot strip scroll
     if(!st.head&&!(st.top&&dy>0)){st=null;return} // otherwise it's a content scroll
     st.live=true;dragging=true;try{sheet.setPointerCapture(e.pointerId)}catch(_){}
     if(raf){cancelAnimationFrame(raf);raf=0}
