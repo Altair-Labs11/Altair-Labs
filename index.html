@@ -440,24 +440,32 @@ function release(e){
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
 
 
-/* "See the apps": glide through the scroll scene so the apps pop out of the phone.
-   Any wheel, touch or key from the person stops the glide where it is. */
+/* "See the apps": a quick glide down to the scene, then a slower pass through it so each app visibly pops out
+   of the phone. Any wheel, touch or key from the person stops the glide where it is. */
 function playApps(e){
   var cover=document.querySelector('.cover');
   if(!cover||getComputedStyle(cover).display==='none')return; // small screens: plain jump to the grid
   if(e)e.preventDefault();
-  var start=scrollY,end=cover.getBoundingClientRect().top+scrollY+cover.offsetHeight-innerHeight;
+  var top=cover.getBoundingClientRect().top+scrollY,end=top+cover.offsetHeight-innerHeight,start=scrollY;
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){scrollTo(0,end);return}
-  var dist=end-start;if(Math.abs(dist)<2)return;
-  var dur=Math.min(3600,Math.max(2000,Math.abs(dist)*2.4)),t0=performance.now(),stop=false;
-  var cancel=function(){stop=true};
-  ['wheel','touchstart','keydown','pointerdown'].forEach(function(t){addEventListener(t,cancel,{once:true,passive:true})});
+  var legs=[];
+  if(start<top-2)legs.push({from:start,to:top,dur:Math.min(900,Math.max(450,(top-start)*.9))});   // fast approach
+  var from=Math.max(start,top);
+  if(end-from>2)legs.push({from:from,to:end,dur:Math.max(1200,(end-from)/(end-top)*5200)});     // slow pass through the pop-out
+  if(!legs.length)return;
+  var stop=false,cancel=function(){stop=true},evs=['wheel','touchstart','keydown','pointerdown'];
+  evs.forEach(function(t){addEventListener(t,cancel,{once:true,passive:true})});
+  var done=function(){document.documentElement.style.scrollBehavior='';evs.forEach(function(t){removeEventListener(t,cancel)})};
   document.documentElement.style.scrollBehavior='auto';
+  var n=0,t0=performance.now();
   (function step(now){
-    if(stop){document.documentElement.style.scrollBehavior='';return}
-    var k=Math.min(1,(now-t0)/dur),ease=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
-    scrollTo(0,start+dist*ease);
-    if(k<1)requestAnimationFrame(step);else{document.documentElement.style.scrollBehavior='';['wheel','touchstart','keydown','pointerdown'].forEach(function(t){removeEventListener(t,cancel)})}
+    if(stop){done();return}
+    var L=legs[n],k=Math.min(1,(now-t0)/L.dur);
+    var ease=n===0&&legs.length>1?(k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2):(k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2);
+    scrollTo(0,L.from+(L.to-L.from)*ease);
+    if(k<1){requestAnimationFrame(step);return}
+    if(++n<legs.length){t0=now;requestAnimationFrame(step);return}
+    done();
   })(t0);
 }
 document.querySelectorAll('a[href="#apps"]').forEach(function(a){a.addEventListener('click',playApps)});
