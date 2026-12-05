@@ -156,7 +156,7 @@ if args.count == 2, let lat = Double(args[0]), let lon = Double(args[1]) {
 let device = pickDevice(requestedDevice)
 let status = run(["devicectl", "device", "simulate", "location", "coordinate",
                   "--device", device.id,
-                  // `=` form: a negative value like -75.49 would otherwise be read as an option.
+                  // `=` form: a negative value like -73.98 would otherwise be read as an option.
                   "--latitude=\(coordinate.latitude)",
                   "--longitude=\(coordinate.longitude)", "--quiet"]).status
 guard status == 0 else { fail("devicectl couldn't set the location (see above).") }
