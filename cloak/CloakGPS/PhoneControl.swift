@@ -82,7 +82,7 @@ enum PhoneControl {
     private static func friendly(_ text: String) -> String {
         let lower = text.lowercased()
         if lower.contains("developer mode") {
-            return "Turn on Developer Mode on the iPhone: Settings ▸ Privacy & Security ▸ Developer Mode."
+            return "Your iPhone needs Developer Mode turned on. See Help ▸ How to Turn On Developer Mode for easy steps."
         }
         if lower.contains("locked") || lower.contains("passcode") {
             return "Unlock the iPhone and try again."
