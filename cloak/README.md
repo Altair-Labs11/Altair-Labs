@@ -82,7 +82,7 @@ On those devices you switch locations in their own WireGuard app. Switching them
 
 **Cloak GPS** is a Mac app for this: search an address or click the map, save places like Home, then **Move iPhone here** or **Back to real GPS**. Build the `CloakGPS` scheme in Xcode (or `xcodebuild -scheme CloakGPS -configuration Release`) and copy `Cloak GPS.app` to Applications. The first time, choose your iPhone; it's remembered, and the app never switches to another paired phone on its own.
 
-A simulated location stays on after the phone loses its connection to the Mac (tested for 5 minutes with Wi-Fi off). Restarting the phone always ends it.
+A simulated location stays on after the phone loses its connection to the Mac: tested for a full day away from the Mac. Restarting the phone always ends it.
 
 `scripts/cloak-gps` moves the GPS of an iPhone connected to your Mac (cable or same Wi-Fi, Developer Mode on). It uses Xcode's `devicectl`, so nothing else to install. Put it on your PATH once:
 
