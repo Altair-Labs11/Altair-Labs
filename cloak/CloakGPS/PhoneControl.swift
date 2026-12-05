@@ -46,8 +46,9 @@ enum PhoneControl {
     static func setLocation(_ coordinate: CLLocationCoordinate2D, on phone: Phone) async throws {
         _ = try await xcrun(["devicectl", "device", "simulate", "location", "coordinate",
                              "--device", phone.id,
-                             "--latitude", String(coordinate.latitude),
-                             "--longitude", String(coordinate.longitude), "--quiet"])
+                             // `=` form: a negative value like -75.49 would otherwise be read as an option.
+                             "--latitude=\(coordinate.latitude)",
+                             "--longitude=\(coordinate.longitude)", "--quiet"])
     }
 
     static func clearLocation(on phone: Phone) async throws {
