@@ -12,6 +12,7 @@ struct HomeView: View {
     @State private var ipInfo: IPInfo?
     @State private var ipFailed = false
     @State private var showingAddServer = false
+    @State private var showingScanner = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -21,6 +22,7 @@ struct HomeView: View {
                 .padding(.bottom, 12)
         }
         .sheet(isPresented: $showingAddServer) { AddServerView() }
+        .fullScreenCover(isPresented: $showingScanner) { ScanServerView() }
         .task { await refreshIP() }
         .onChange(of: tunnel.status) { _, newStatus in
             if newStatus == .connected || newStatus == .disconnected {
@@ -97,16 +99,28 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Appear anywhere")
                 .font(.title2.bold())
-            Text("Add your first location. Set up a server in any city with the Cloak server script, then import the file it prints.")
+            Text("Add your first location. Set up a server in any city with the Cloak server script, then scan the QR code it shows.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+            if ScanServerView.isSupported {
+                Button {
+                    showingScanner = true
+                } label: {
+                    Label("Scan server QR code", systemImage: "qrcode.viewfinder")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color.cloakMint)
+                .foregroundStyle(.black)
+                .controlSize(.large)
+            }
             Button {
                 showingAddServer = true
             } label: {
-                Label("Add a location", systemImage: "plus")
+                Label(ScanServerView.isSupported ? "Other ways to add" : "Add a location", systemImage: "plus")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             .controlSize(.large)
         }
     }

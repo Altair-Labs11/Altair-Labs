@@ -22,11 +22,14 @@ enum ImportError: LocalizedError {
 enum DeviceError: LocalizedError {
     case noServers
     case full(Int)
+    case needsFullFile([String])
 
     var errorDescription: String? {
         switch self {
         case .noServers: return "Add a location first. Each device gets its own key on every location."
         case .full(let n): return "All \(n) device slots are in use. Run `sudo cloak add-peers 5` on your servers and re-import them."
+        case .needsFullFile(let cities):
+            return "\(cities.joined(separator: ", ")) was added from its QR code, which only has this iPhone's key. To add other devices, open its full server file (/root/cloak-server.json) in Cloak."
         }
     }
 }
@@ -88,6 +91,13 @@ final class CloakStore: ObservableObject {
 
         // Re-importing the same server (e.g. after adding peers) updates it in place.
         let existing = servers.firstIndex { $0.serverPublicKey == bundle.serverPublicKey }
+        // Scanning the iPhone-only QR code after importing the full file must not drop
+        // the other device slots, so keep the longer list when one extends the other.
+        var peers = bundle.peers
+        if let existing, servers[existing].peers.count > peers.count,
+           Array(servers[existing].peers.prefix(peers.count)) == peers {
+            peers = servers[existing].peers
+        }
         let server = CloakServer(
             id: existing.map { servers[$0].id } ?? UUID(),
             name: bundle.name ?? bundle.city,
@@ -98,7 +108,7 @@ final class CloakStore: ObservableObject {
             endpoint: bundle.endpoint,
             serverPublicKey: bundle.serverPublicKey,
             dns: bundle.dns ?? ["1.1.1.1", "1.0.0.1"],
-            peers: bundle.peers,
+            peers: peers,
             importedAt: Date()
         )
         if let existing {
@@ -106,7 +116,8 @@ final class CloakStore: ObservableObject {
         } else {
             servers.append(server)
         }
-        if selectedServerID == nil { selectedServerID = server.id }
+        // A location you just added is almost always the one you want next.
+        selectedServerID = server.id
         save()
         return server
     }
@@ -114,6 +125,14 @@ final class CloakStore: ObservableObject {
     @discardableResult
     func importServer(text: String) throws -> CloakServer {
         try importServer(from: Data(text.trimmingCharacters(in: .whitespacesAndNewlines).utf8))
+    }
+
+    /// Imports a server file opened from AirDrop, Files or the share sheet.
+    @discardableResult
+    func importServer(fileURL url: URL) throws -> CloakServer {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        return try importServer(from: Data(contentsOf: url))
     }
 
     func deleteServers(at offsets: IndexSet) {
@@ -128,6 +147,8 @@ final class CloakStore: ObservableObject {
 
     func addDevice(name: String, kind: DeviceKind) throws -> CloakDevice {
         guard !servers.isEmpty else { throw DeviceError.noServers }
+        let qrOnly = servers.filter { $0.peers.count < 2 }.map(\.city)
+        guard qrOnly.isEmpty else { throw DeviceError.needsFullFile(qrOnly) }
         let used = Set(devices.map(\.slot))
         guard let slot = (1...max(slotCapacity, 1)).first(where: { !used.contains($0) }), slot <= slotCapacity else {
             throw DeviceError.full(slotCapacity)

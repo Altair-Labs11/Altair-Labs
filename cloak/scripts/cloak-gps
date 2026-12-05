@@ -1,0 +1,128 @@
+#!/usr/bin/env swift
+// cloak-gps: move a connected iPhone's GPS from this Mac, in one command.
+//
+//   cloak-gps Tokyo                 # search for a place and go there
+//   cloak-gps "Eiffel Tower, Paris"
+//   cloak-gps 35.68 139.69          # exact coordinates (what Cloak's GPS screen copies)
+//   cloak-gps clear                 # back to the real GPS
+//   cloak-gps --device "My iPhone" Tokyo   # pick a phone when several are connected
+//
+// Uses Xcode's `devicectl device simulate location`, so it needs Xcode, a paired
+// iPhone with Developer Mode on, and the phone connected (USB or same Wi-Fi).
+// The position stays until you run `cloak-gps clear` or restart the phone.
+
+import Foundation
+import MapKit
+
+func fail(_ message: String) -> Never {
+    FileHandle.standardError.write(Data("cloak-gps: \(message)\n".utf8))
+    exit(1)
+}
+
+func usage() -> Never {
+    print("""
+    Usage:
+      cloak-gps PLACE                 e.g. cloak-gps Tokyo, cloak-gps "Times Square"
+      cloak-gps LATITUDE LONGITUDE    e.g. cloak-gps 35.68 139.69
+      cloak-gps clear                 go back to the real GPS
+    Options:
+      --device NAME_OR_ID             which iPhone (needed only if several are connected)
+    """)
+    exit(0)
+}
+
+@discardableResult
+func run(_ arguments: [String], capture: Bool = false) -> (status: Int32, output: Data) {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
+    process.arguments = arguments
+    let pipe = Pipe()
+    if capture {
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+    }
+    do { try process.run() } catch { fail("couldn't run xcrun. Is Xcode installed?") }
+    let data = capture ? pipe.fileHandleForReading.readDataToEndOfFile() : Data()
+    process.waitUntilExit()
+    return (process.terminationStatus, data)
+}
+
+/// The one reachable, paired iPhone/iPad, unless --device says otherwise.
+func pickDevice(_ requested: String?) -> (id: String, name: String) {
+    if let requested { return (requested, requested) }
+    let result = run(["devicectl", "list", "devices", "--quiet", "--json-output", "-"], capture: true)
+    guard result.status == 0,
+          let json = try? JSONSerialization.jsonObject(with: result.output) as? [String: Any],
+          let devices = (json["result"] as? [String: Any])?["devices"] as? [[String: Any]] else {
+        fail("couldn't list devices with devicectl.")
+    }
+    let phones: [(String, String)] = devices.compactMap { device in
+        let hardware = device["hardwareProperties"] as? [String: Any] ?? [:]
+        let connection = device["connectionProperties"] as? [String: Any] ?? [:]
+        let properties = device["deviceProperties"] as? [String: Any] ?? [:]
+        guard hardware["reality"] as? String == "physical",
+              hardware["platform"] as? String == "iOS",
+              connection["pairingState"] as? String == "paired",
+              connection["tunnelState"] as? String != "unavailable",
+              let udid = hardware["udid"] as? String else { return nil }
+        return (udid, properties["name"] as? String ?? udid)
+    }
+    switch phones.count {
+    case 0:
+        fail("no iPhone found. Connect it with a cable (or put it on the same Wi-Fi), unlock it, and make sure Developer Mode is on.")
+    case 1:
+        return phones[0]
+    default:
+        let names = phones.map { "  \($0.1)  (\($0.0))" }.joined(separator: "\n")
+        fail("several iPhones are connected. Pick one with --device:\n\(names)")
+    }
+}
+
+func search(_ query: String) async -> (CLLocationCoordinate2D, String) {
+    let request = MKLocalSearch.Request()
+    request.naturalLanguageQuery = query
+    guard let item = try? await MKLocalSearch(request: request).start().mapItems.first else {
+        fail("couldn't find \"\(query)\". Try a different spelling, or pass coordinates: cloak-gps 35.68 139.69")
+    }
+    return (item.location.coordinate, item.name ?? query)
+}
+
+// MARK: Main
+
+var args = Array(CommandLine.arguments.dropFirst())
+var requestedDevice: String?
+if let index = args.firstIndex(of: "--device") {
+    guard index + 1 < args.count else { fail("--device needs a name or ID.") }
+    requestedDevice = args[index + 1]
+    args.removeSubrange(index...index + 1)
+}
+if args.isEmpty || args.contains("-h") || args.contains("--help") { usage() }
+
+if args == ["clear"] || args == ["off"] || args == ["reset"] {
+    let device = pickDevice(requestedDevice)
+    let status = run(["devicectl", "device", "simulate", "location", "clear", "--device", device.id, "--quiet"]).status
+    guard status == 0 else { fail("devicectl couldn't clear the location (see above).") }
+    print("\(device.name) is back on its real GPS.")
+    exit(0)
+}
+
+let coordinate: CLLocationCoordinate2D
+let label: String
+if args.count == 2, let lat = Double(args[0]), let lon = Double(args[1]) {
+    guard (-90...90).contains(lat), (-180...180).contains(lon) else {
+        fail("latitude must be -90…90 and longitude -180…180.")
+    }
+    coordinate = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+    label = String(format: "%.5f, %.5f", lat, lon)
+} else {
+    (coordinate, label) = await search(args.joined(separator: " "))
+}
+
+let device = pickDevice(requestedDevice)
+let status = run(["devicectl", "device", "simulate", "location", "coordinate",
+                  "--device", device.id,
+                  "--latitude", String(coordinate.latitude),
+                  "--longitude", String(coordinate.longitude), "--quiet"]).status
+guard status == 0 else { fail("devicectl couldn't set the location (see above).") }
+print("\(device.name) GPS is now at \(label) (\(String(format: "%.5f, %.5f", coordinate.latitude, coordinate.longitude))).")
+print("Run `cloak-gps clear` to go back to the real GPS.")

@@ -5,9 +5,12 @@
 #
 # It installs WireGuard, sets up NAT, pre-creates device slots (slot 0 = your
 # iPhone, the rest for your other devices), and writes /root/cloak-server.json.
-# Import that file in the Cloak app (Locations ▸ +).
+# At the end it shows a QR code: scan it in Cloak (Locations ▸ + ▸ Scan QR code)
+# to add this location to your iPhone. The full JSON file is only needed for
+# your other devices (Devices tab).
 #
 # Afterwards the script is installed as `cloak`:
+#   sudo cloak qr            # show the iPhone QR code again
 #   sudo cloak add-peers 5   # more device slots, then re-import the JSON
 #   sudo cloak bundle        # print the JSON again
 #   sudo cloak status        # show connected devices
@@ -26,7 +29,7 @@ usage() {
   cat <<EOF
 Usage:
   $0 --city NAME --country CC --lat LAT --lon LON [options]
-  cloak add-peers N | bundle | status
+  cloak qr | add-peers N | bundle | status
 
 Options for setup:
   --name NAME        Display name (default: city)
@@ -124,6 +127,33 @@ write_bundle() {
   } > "$BUNDLE_OUT"
 }
 
+# A small version of the server file with only slot 0 (the iPhone), so it fits
+# in a QR code a phone can scan off a terminal. The full file has every slot.
+phone_qr_json() {
+  local dns_json="" d name_json=""
+  if [[ $DNS != "1.1.1.1,1.0.0.1" ]]; then
+    IFS=',' read -ra dns_list <<< "$DNS"
+    for d in "${dns_list[@]}"; do dns_json+="${dns_json:+,}\"$(json_escape "${d// /}")\""; done
+    dns_json=",\"dns\":[${dns_json}]"
+  fi
+  [[ $NAME == "$CITY" ]] || name_json=",\"name\":\"$(json_escape "$NAME")\""
+  printf '{"version":1%s,"city":"%s","country":"%s","latitude":%s,"longitude":%s,"endpoint":"%s:%s","serverPublicKey":"%s"%s,"peers":[{"privateKey":"%s","presharedKey":"%s","address":"%s.2/32"}]}' \
+    "$name_json" "$(json_escape "$CITY")" "$COUNTRY" "$LAT" "$LON" "$(json_escape "$ENDPOINT")" "$PORT" \
+    "$(cat "$STATE_DIR/server.pub")" "$dns_json" \
+    "$(cat "$STATE_DIR/peers/0.key")" "$(cat "$STATE_DIR/peers/0.psk")" "$SUBNET_PREFIX"
+}
+
+show_qr() {
+  if ! command -v qrencode >/dev/null 2>&1; then
+    apt-get install -y -qq qrencode >/dev/null 2>&1 \
+      || { echo "(Install qrencode to see the QR code: apt-get install qrencode)"; return; }
+  fi
+  echo
+  echo "Scan this in Cloak on your iPhone: Locations ▸ + ▸ Scan QR code"
+  echo "It holds your iPhone's private key, so don't share a screenshot of it."
+  phone_qr_json | qrencode -t UTF8 -m 2 -l L
+}
+
 cmd_setup() {
   local CITY="" COUNTRY="" LAT="" LON="" NAME="" PEERS=10 PORT=51820 ENDPOINT="" DNS="1.1.1.1,1.0.0.1" FORCE=0
   while [[ $# -gt 0 ]]; do
@@ -157,7 +187,7 @@ cmd_setup() {
   echo "==> Installing WireGuard"
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y -qq wireguard-tools iptables curl >/dev/null
+  apt-get install -y -qq wireguard-tools iptables curl qrencode >/dev/null
 
   echo "==> Enabling IP forwarding"
   echo "net.ipv4.ip_forward = 1" > /etc/sysctl.d/99-cloak.conf
@@ -202,12 +232,14 @@ cmd_setup() {
 
 Cloak location ready: $NAME ($CITY, $COUNTRY) at $ENDPOINT:$PORT
 
-Your server file is $BUNDLE_OUT. It contains private keys, so keep it secret.
-Get it onto your iPhone (for example: scp root@$ENDPOINT:$BUNDLE_OUT . then AirDrop it),
-then in Cloak tap Locations ▸ + ▸ Import server file.
-
 If your cloud provider has its own firewall, allow inbound UDP $PORT there too.
+
+For your other devices (Mac, PC, router…), Cloak needs the full server file,
+$BUNDLE_OUT, which has a key for every device slot. Keep it secret.
+Copy it with  scp root@$ENDPOINT:$BUNDLE_OUT .  then AirDrop it to the iPhone and open it in Cloak.
 EOF
+  show_qr
+  echo "Show this code again any time with: sudo cloak qr"
 }
 
 cmd_add_peers() {
@@ -225,10 +257,13 @@ cmd_bundle() { load_state; write_bundle; cat "$BUNDLE_OUT"; }
 
 cmd_status() { load_state; wg show "$WG_IF"; }
 
+cmd_qr() { load_state; show_qr; }
+
 need_root
 case ${1:-} in
   add-peers) shift; cmd_add_peers "$@" ;;
   bundle) cmd_bundle ;;
+  qr) cmd_qr ;;
   status) cmd_status ;;
   ""|-h|--help) usage ;;
   *) cmd_setup "$@" ;;
