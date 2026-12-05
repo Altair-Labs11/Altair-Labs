@@ -1,5 +1,15 @@
 import SwiftUI
 import MapKit
+import AppKit
+
+/// Xcode on the Mac App Store. Cloak GPS needs it installed (not running).
+enum Xcode {
+    static let appStoreURL = URL(string: "macappstore://apps.apple.com/app/xcode/id497799835")!
+
+    static var isInstalled: Bool {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.dt.Xcode") != nil
+    }
+}
 
 @main
 struct CloakGPSApp: App {
@@ -9,6 +19,11 @@ struct CloakGPSApp: App {
                 .frame(minWidth: 820, minHeight: 540)
         }
         .windowResizability(.contentMinSize)
+        .commands {
+            CommandGroup(replacing: .help) {
+                Link("Get Xcode from the Mac App Store", destination: Xcode.appStoreURL)
+            }
+        }
     }
 }
 
@@ -123,6 +138,7 @@ struct ContentView: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var saveName = "Home"
     @State private var showingSave = false
+    @State private var xcodeInstalled = Xcode.isInstalled
 
     var body: some View {
         HSplitView {
@@ -144,6 +160,9 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if !xcodeInstalled {
+                xcodeBanner
+            }
             phoneCard
 
             VStack(alignment: .leading, spacing: 6) {
@@ -250,6 +269,27 @@ struct ContentView: View {
         } message: {
             Text("Saved places stay on this Mac, one click away.")
         }
+    }
+
+    private var xcodeBanner: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Cloak GPS needs Xcode", systemImage: "hammer.fill")
+                .font(.headline)
+            Text("It's free from Apple. Install it, open it once to finish setup, then you never need to open it again.")
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Link(destination: Xcode.appStoreURL) {
+                    Label("Get Xcode", systemImage: "arrow.down.circle.fill")
+                }
+                .buttonStyle(.borderedProminent)
+                Button("I installed it") { xcodeInstalled = Xcode.isInstalled }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private var phoneCard: some View {
