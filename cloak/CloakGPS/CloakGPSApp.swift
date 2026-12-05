@@ -37,7 +37,6 @@ final class GPSModel: ObservableObject {
     var rememberedName: String? { UserDefaults.standard.string(forKey: "phoneName") }
     @Published var pin: CLLocationCoordinate2D?
     @Published var pinName = ""
-    @Published var results: [MKMapItem] = []
     @Published var busy = false
     @Published var message: String?
     @Published var isError = false
@@ -66,19 +65,9 @@ final class GPSModel: ObservableObject {
         }
     }
 
-    func search(_ query: String) async {
-        let trimmed = query.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { results = []; return }
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = trimmed
-        results = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
-        if results.isEmpty { show("Nothing found for \"\(trimmed)\". Try a full address.", error: true) }
-    }
-
     func choose(_ coordinate: CLLocationCoordinate2D, name: String) {
         pin = coordinate
         pinName = name
-        results = []
         message = nil
     }
 
@@ -116,7 +105,7 @@ final class GPSModel: ObservableObject {
         pinName = trimmed
     }
 
-    private func show(_ text: String, error: Bool) {
+    func show(_ text: String, error: Bool) {
         message = text
         isError = error
     }
@@ -130,7 +119,7 @@ final class GPSModel: ObservableObject {
 
 struct ContentView: View {
     @StateObject private var model = GPSModel()
-    @State private var query = ""
+    @StateObject private var search = AddressCompleter()
     @State private var camera: MapCameraPosition = .automatic
     @State private var saveName = "Home"
     @State private var showingSave = false
@@ -159,30 +148,32 @@ struct ContentView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Where should your iPhone be?").font(.headline)
-                TextField("Search an address or place", text: $query)
+                TextField("Start typing an address or place", text: $search.query)
                     .textFieldStyle(.roundedBorder)
-                    .onSubmit { Task { await model.search(query) } }
+                    .onSubmit { Task { await pickTyped() } }
+                    .onExitCommand { search.dismiss() }
                 Text("Or click anywhere on the map.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            if !model.results.isEmpty {
-                List(model.results, id: \.self) { item in
+            if !search.suggestions.isEmpty {
+                List(search.suggestions, id: \.self) { suggestion in
                     Button {
-                        model.choose(item.location.coordinate, name: item.name ?? query)
-                        fly(to: item.location.coordinate)
+                        Task { await pick(suggestion) }
                     } label: {
-                        VStack(alignment: .leading) {
-                            Text(item.name ?? "Unknown")
-                            if let address = item.address?.shortAddress {
-                                Text(address).font(.caption).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(suggestion.title)
+                            if !suggestion.subtitle.isEmpty {
+                                Text(suggestion.subtitle).font(.caption).foregroundStyle(.secondary)
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
-                .frame(maxHeight: 180)
+                .frame(maxHeight: 240)
             }
 
             if !model.places.isEmpty {
@@ -328,6 +319,28 @@ struct ContentView: View {
                 }
             }
         }
+    }
+
+    private func pick(_ suggestion: MKLocalSearchCompletion) async {
+        search.dismiss()
+        guard let place = await search.resolve(suggestion) else {
+            model.show("Couldn't find that place on the map. Try another suggestion.", error: true)
+            return
+        }
+        model.choose(place.coordinate, name: place.name)
+        fly(to: place.coordinate)
+    }
+
+    /// Return picks the top suggestion (or searches the text if there are none yet).
+    private func pickTyped() async {
+        let typed = search.query
+        guard let place = await search.resolveTyped() else {
+            model.show("Nothing found for \"\(typed)\". Try a full address.", error: true)
+            return
+        }
+        search.dismiss()
+        model.choose(place.coordinate, name: place.name)
+        fly(to: place.coordinate)
     }
 
     private func fly(to coordinate: CLLocationCoordinate2D) {
