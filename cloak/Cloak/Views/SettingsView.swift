@@ -142,7 +142,7 @@ struct GPSSimulatorView: View {
                     DisclosureGroup("Other ways") {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Without cloak-gps:").font(.subheadline.bold())
-                            Text(String(format: "xcrun devicectl device simulate location coordinate --device \"%@\" --latitude %.5f --longitude %.5f", UIDevice.current.name, pin.latitude, pin.longitude))
+                            Text(String(format: "xcrun devicectl device simulate location coordinate --device \"%@\" --latitude=%.5f --longitude=%.5f", UIDevice.current.name, pin.latitude, pin.longitude))
                                 .font(.caption.monospaced())
                                 .textSelection(.enabled)
                             Text("With Xcode:").font(.subheadline.bold()).padding(.top, 4)
