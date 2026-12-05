@@ -49,8 +49,7 @@ struct GPSSimulatorView: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var pin: CLLocationCoordinate2D?
     @State private var placeName = "Custom location"
-    @State private var query = ""
-    @State private var results: [MKMapItem] = []
+    @StateObject private var search = AddressCompleter()
     @State private var gpxURL: URL?
 
     var body: some View {
@@ -74,7 +73,7 @@ struct GPSSimulatorView: View {
                 Text("Search for a place or tap the map to drop a pin.")
             }
 
-            if !store.servers.isEmpty && results.isEmpty {
+            if !store.servers.isEmpty && search.suggestions.isEmpty {
                 Section {
                     ForEach(store.servers) { server in
                         Button {
@@ -94,16 +93,17 @@ struct GPSSimulatorView: View {
                 }
             }
 
-            if !results.isEmpty {
-                Section("Results") {
-                    ForEach(results, id: \.self) { item in
+            if !search.suggestions.isEmpty {
+                Section("Suggestions") {
+                    ForEach(search.suggestions, id: \.self) { suggestion in
                         Button {
-                            setPin(item.placemark.coordinate, name: item.name ?? "Location")
-                            results = []
+                            Task { await pick(suggestion) }
                         } label: {
-                            VStack(alignment: .leading) {
-                                Text(item.name ?? "Unknown").foregroundStyle(.primary)
-                                Text(item.placemark.title ?? "").font(.caption).foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(suggestion.title).foregroundStyle(.primary)
+                                if !suggestion.subtitle.isEmpty {
+                                    Text(suggestion.subtitle).font(.caption).foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
@@ -156,8 +156,15 @@ struct GPSSimulatorView: View {
         }
         .navigationTitle("GPS location")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, prompt: "Search a city or address")
-        .onSubmit(of: .search) { Task { await search() } }
+        .searchable(text: $search.query, prompt: "Start typing an address or place")
+        .onSubmit(of: .search) {
+            Task {
+                if let place = await search.resolveTyped() {
+                    search.dismiss()
+                    setPin(place.coordinate, name: place.name)
+                }
+            }
+        }
     }
 
     private func gpsCommand(for coordinate: CLLocationCoordinate2D) -> String {
@@ -174,9 +181,10 @@ struct GPSSimulatorView: View {
         }
     }
 
-    private func search() async {
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = query
-        results = (try? await MKLocalSearch(request: request).start().mapItems) ?? []
+    private func pick(_ suggestion: MKLocalSearchCompletion) async {
+        search.dismiss()
+        if let place = await search.resolve(suggestion) {
+            setPin(place.coordinate, name: place.name)
+        }
     }
 }
