@@ -2,15 +2,6 @@ import SwiftUI
 import MapKit
 import AppKit
 
-/// Xcode on the Mac App Store. Cloak GPS needs it installed (not running).
-enum Xcode {
-    static let appStoreURL = URL(string: "macappstore://apps.apple.com/app/xcode/id497799835")!
-
-    static var isInstalled: Bool {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.dt.Xcode") != nil
-    }
-}
-
 @main
 struct CloakGPSApp: App {
     var body: some Scene {
@@ -21,7 +12,10 @@ struct CloakGPSApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .help) {
-                Link("Get Xcode from the Mac App Store", destination: Xcode.appStoreURL)
+                Link("Get Xcode 27 from the Mac App Store", destination: Requirements.xcodeAppStoreURL)
+                Link("Open Software Update", destination: Requirements.softwareUpdateURL)
+                Divider()
+                Text("Needs macOS 27, Xcode 27, and an iPhone on iOS 27")
             }
         }
     }
@@ -138,7 +132,11 @@ struct ContentView: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var saveName = "Home"
     @State private var showingSave = false
-    @State private var xcodeInstalled = Xcode.isInstalled
+    @State private var macOSOK = Requirements.macOSOK
+    @State private var xcodeVersion = Requirements.xcodeVersion
+    private var xcodeOK: Bool { xcodeVersion.map { Requirements.major(of: $0) >= Requirements.minimumMajor } ?? false }
+    private var phoneOK: Bool { model.phone.map(Requirements.phoneOK) ?? true }
+    private var readyToMove: Bool { macOSOK && xcodeOK && phoneOK }
 
     var body: some View {
         HSplitView {
@@ -160,10 +158,17 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if !xcodeInstalled {
+            if !macOSOK {
+                macOSBanner
+            } else if !xcodeOK {
                 xcodeBanner
             }
-            phoneCard
+            VStack(alignment: .leading, spacing: 4) {
+                phoneCard
+                Label("Your iPhone needs iOS 27 or later, with Developer Mode on.", systemImage: "info.circle")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("Where should your iPhone be?").font(.headline)
@@ -243,7 +248,7 @@ struct ContentView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(model.pin == nil || model.phone == nil || model.busy)
+            .disabled(model.pin == nil || model.phone == nil || model.busy || !readyToMove)
 
             Button {
                 Task { await model.backToReal() }
@@ -271,19 +276,38 @@ struct ContentView: View {
         }
     }
 
+    private var macOSBanner: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("This Mac needs macOS 27", systemImage: "desktopcomputer")
+                .font(.headline)
+            Text("You have macOS \(Requirements.macOSVersion). The update is free in Software Update. macOS 27 needs a Mac with Apple silicon (M1 or newer).")
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            Link(destination: Requirements.softwareUpdateURL) {
+                Label("Open Software Update", systemImage: "arrow.down.circle.fill")
+            }
+            .buttonStyle(.borderedProminent)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
+    }
+
     private var xcodeBanner: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Cloak GPS needs Xcode", systemImage: "hammer.fill")
+            Label(xcodeVersion == nil ? "Cloak GPS needs Xcode 27" : "Update Xcode to 27",
+                  systemImage: "hammer.fill")
                 .font(.headline)
-            Text("It's free from Apple. Install it, open it once to finish setup, then you never need to open it again.")
+            Text(xcodeVersion.map { "You have Xcode \($0). Cloak GPS needs Xcode 27 or later. It's a free update in the App Store." }
+                 ?? "It's free from Apple. Install it, open it once to finish setup, then you never need to open it again.")
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
-                Link(destination: Xcode.appStoreURL) {
-                    Label("Get Xcode", systemImage: "arrow.down.circle.fill")
+                Link(destination: Requirements.xcodeAppStoreURL) {
+                    Label("Get Xcode 27", systemImage: "arrow.down.circle.fill")
                 }
                 .buttonStyle(.borderedProminent)
-                Button("I installed it") { xcodeInstalled = Xcode.isInstalled }
+                Button("I installed it") { xcodeVersion = Requirements.xcodeVersion }
                     .buttonStyle(.bordered)
             }
         }
@@ -307,11 +331,16 @@ struct ContentView: View {
                     } else {
                         Text(phone.name).font(.headline)
                     }
-                    if let active = model.activePlace {
+                    if !Requirements.phoneOK(phone) {
+                        Text("This iPhone has iOS \(phone.osVersion) and needs iOS 27. On the iPhone: Settings ▸ General ▸ Software Update.")
+                            .font(.caption).foregroundStyle(.orange)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if let active = model.activePlace {
                         Text("Showing \(active.name) since \(active.since.formatted(date: .omitted, time: .shortened))")
                             .font(.caption).foregroundStyle(.green)
                     } else {
-                        Text(phone.viaWiFi ? "Connected over Wi-Fi" : "Connected by cable")
+                        Text((phone.viaWiFi ? "Connected over Wi-Fi" : "Connected by cable")
+                             + (phone.osVersion.isEmpty ? "" : " · iOS \(phone.osVersion)"))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 } else if let name = model.rememberedName, model.phoneID != nil {

@@ -6,6 +6,8 @@ struct Phone: Identifiable, Hashable {
     let id: String      // UDID
     let name: String
     let viaWiFi: Bool
+    /// iOS version, like "27.3" (empty if Xcode didn't say).
+    let osVersion: String
 }
 
 enum PhoneError: LocalizedError {
@@ -14,7 +16,7 @@ enum PhoneError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noXcode: return "Xcode isn't installed on this Mac. Cloak GPS needs it: choose Help ▸ Get Xcode from the Mac App Store."
+        case .noXcode: return "Xcode 27 isn't installed on this Mac. Choose Help ▸ Get Xcode 27 from the Mac App Store."
         case .failed(let message): return message
         }
     }
@@ -39,7 +41,8 @@ enum PhoneControl {
                   connection["tunnelState"] as? String != "unavailable",
                   let udid = hardware["udid"] as? String else { return nil }
             return Phone(id: udid, name: properties["name"] as? String ?? "iPhone",
-                         viaWiFi: connection["transportType"] as? String == "localNetwork")
+                         viaWiFi: connection["transportType"] as? String == "localNetwork",
+                         osVersion: properties["osVersionNumber"] as? String ?? "")
         }
     }
 
@@ -64,7 +67,7 @@ enum PhoneControl {
             let out = Pipe(), err = Pipe()
             process.standardOutput = out
             process.standardError = err
-            guard await MainActor.run(body: { Xcode.isInstalled }) else { throw PhoneError.noXcode }
+            guard Requirements.xcodeVersion != nil else { throw PhoneError.noXcode }
             do { try process.run() } catch { throw PhoneError.noXcode }
             let data = out.fileHandleForReading.readDataToEndOfFile()
             let errorText = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
