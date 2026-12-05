@@ -5,7 +5,10 @@
 //   cloak-gps "Eiffel Tower, Paris"
 //   cloak-gps 35.68 139.69          # exact coordinates (what Cloak's GPS screen copies)
 //   cloak-gps clear                 # back to the real GPS
-//   cloak-gps --device "My iPhone" Tokyo   # pick a phone when several are connected
+//   cloak-gps --device "My iPhone" Tokyo   # choose your phone (remembered after that)
+//
+// It remembers your phone in ~/.cloak-gps-device and never switches to another
+// paired iPhone on its own: if yours isn't reachable, it stops and says so.
 //
 // Uses Xcode's `devicectl device simulate location`, so it needs Xcode, a paired
 // iPhone with Developer Mode on, and the phone connected (USB or same Wi-Fi).
@@ -47,9 +50,40 @@ func run(_ arguments: [String], capture: Bool = false) -> (status: Int32, output
     return (process.terminationStatus, data)
 }
 
-/// The one reachable, paired iPhone/iPad, unless --device says otherwise.
+/// The phone cloak-gps used last, so it never silently switches to someone
+/// else's iPhone that happens to be paired with this Mac.
+let rememberedURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".cloak-gps-device")
+
+func remember(_ phone: (id: String, name: String)) {
+    try? "\(phone.id)\n\(phone.name)\n".write(to: rememberedURL, atomically: true, encoding: .utf8)
+}
+
+/// Your phone: --device if given, else the remembered one, else the only reachable one.
 func pickDevice(_ requested: String?) -> (id: String, name: String) {
-    if let requested { return (requested, requested) }
+    if let requested { return resolveRequested(requested) }
+    let saved = (try? String(contentsOf: rememberedURL, encoding: .utf8))?
+        .split(separator: "\n").map(String.init)
+    let phones = reachablePhones()
+    if let saved, saved.count >= 1 {
+        let name = saved.count > 1 ? saved[1] : saved[0]
+        guard let phone = phones.first(where: { $0.0 == saved[0] }) else {
+            fail("\(name) isn't reachable. Turn its Wi-Fi on (same network as this Mac) or plug it in, unlock it, and try again.\nTo use a different phone: cloak-gps --device \"Name\" …")
+        }
+        return phone
+    }
+    switch phones.count {
+    case 0:
+        fail("no iPhone found. Connect it with a cable (or put it on the same Wi-Fi), unlock it, and make sure Developer Mode is on.")
+    case 1:
+        remember(phones[0])
+        return phones[0]
+    default:
+        let names = phones.map { "  \($0.1)  (\($0.0))" }.joined(separator: "\n")
+        fail("several iPhones are connected. Pick yours once with --device and it will be remembered:\n\(names)")
+    }
+}
+
+func reachablePhones() -> [(String, String)] {
     let result = run(["devicectl", "list", "devices", "--quiet", "--json-output", "-"], capture: true)
     guard result.status == 0,
           let json = try? JSONSerialization.jsonObject(with: result.output) as? [String: Any],
@@ -67,15 +101,16 @@ func pickDevice(_ requested: String?) -> (id: String, name: String) {
               let udid = hardware["udid"] as? String else { return nil }
         return (udid, properties["name"] as? String ?? udid)
     }
-    switch phones.count {
-    case 0:
-        fail("no iPhone found. Connect it with a cable (or put it on the same Wi-Fi), unlock it, and make sure Developer Mode is on.")
-    case 1:
-        return phones[0]
-    default:
-        let names = phones.map { "  \($0.1)  (\($0.0))" }.joined(separator: "\n")
-        fail("several iPhones are connected. Pick one with --device:\n\(names)")
-    }
+    return phones
+}
+
+/// Turns --device (a name or UDID) into the matching paired phone, and remembers it.
+func resolveRequested(_ requested: String) -> (id: String, name: String) {
+    let all = reachablePhones()
+    let match = all.first { $0.0 == requested || $0.1.localizedCaseInsensitiveCompare(requested) == .orderedSame }
+    let phone = match.map { (id: $0.0, name: $0.1) } ?? (requested, requested)
+    remember(phone)
+    return phone
 }
 
 func search(_ query: String) async -> (CLLocationCoordinate2D, String) {
