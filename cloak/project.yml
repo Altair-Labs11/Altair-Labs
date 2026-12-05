@@ -34,6 +34,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.altairlabs.cloak
         TARGETED_DEVICE_FAMILY: "1,2"
+        # The VPN only works on a real iPhone/iPad; the Mac app is the CloakGPS target.
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     info:
@@ -97,8 +100,31 @@ targets:
   WireGuardGoBridge:
     type: ""
     platform: iOS
+    # Runs through env so Go is found when Xcode is opened from the Dock
+    # (GUI apps don't get Homebrew's /opt/homebrew/bin on their PATH).
     legacy:
-      toolPath: /usr/bin/make
-      arguments: "$(ACTION)"
+      toolPath: /usr/bin/env
+      arguments: "PATH=/opt/homebrew/bin:/usr/local/bin:/usr/local/go/bin:$(PATH) /usr/bin/make $(ACTION)"
       workingDirectory: Vendor/WireGuardKit/Sources/WireGuardKitGo
       passSettings: true
+
+  # Mac companion: moves a connected iPhone's GPS with a map and saved places.
+  # Uses Xcode's devicectl, so it isn't sandboxed and is signed to run locally.
+  CloakGPS:
+    type: application
+    platform: macOS
+    deploymentTarget: "26.0"
+    sources:
+      - CloakGPS
+    settings:
+      base:
+        PRODUCT_NAME: Cloak GPS
+        PRODUCT_BUNDLE_IDENTIFIER: com.altairlabs.cloakgps
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: NO
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Cloak GPS
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
