@@ -6,13 +6,17 @@ A Mac app that changes where your iPhone says it is. Pick a place on the map, pr
 
 **On the Mac**
 
-1. **Xcode**, free from the Mac App Store. Open it once so it finishes setting up; after that it only has to be installed, not open. Cloak GPS shows a **Get Xcode** button if it's missing, and **Help ▸ Get Xcode from the Mac App Store** is always there.
-2. **Cloak GPS** (build it below, or copy `Cloak GPS.app` to Applications).
+1. **macOS 27 or later.** It's a free update in Software Update, but needs a Mac with Apple silicon (M1 or newer); macOS 26 was the last version for Intel Macs.
+2. **Xcode 27 or later**, free from the Mac App Store. Open it once so it finishes setting up; after that it only has to be installed, not open.
+3. **Cloak GPS** (build it below, or copy `Cloak GPS.app` to Applications).
 
 **On the iPhone**
 
-3. **Paired with the Mac**: plug it in once with a cable and tap **Trust**.
-4. **Developer Mode on**: **Settings ▸ Privacy & Security ▸ Developer Mode** (the phone restarts once). The switch appears after the phone has been connected to a Mac with Xcode.
+4. **iOS 27 or later**: **Settings ▸ General ▸ Software Update**.
+5. **Paired with the Mac**: plug it in once with a cable and tap **Trust**.
+6. **Developer Mode on**: **Settings ▸ Privacy & Security ▸ Developer Mode** (the phone restarts once). The switch appears after the phone has been connected to a Mac with Xcode.
+
+Cloak GPS checks all of this. If the Mac is older than macOS 27 or Xcode is missing or older than 27, it shows what to update with a button (Software Update, or Xcode 27 in the Mac App Store), and it shows a connected iPhone's iOS version and warns if it's older than iOS 27. **Help** has the same links. The 27 versions are needed because the command that moves the phone's location (`devicectl device simulate location`) arrived with Xcode 27.
 
 No iPhone app, server, VPN or paid Apple Developer account is needed.
 
