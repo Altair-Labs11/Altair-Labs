@@ -59,6 +59,12 @@ cp -R "DerivedData/Build/Products/Release/Cloak GPS.app" /Applications/
 
 Or open `Cloak.xcodeproj` in Xcode and run the **CloakGPS** scheme. The app is signed to run locally, so no developer account is needed.
 
+## Share it
+
+`scripts/release.sh` builds Cloak GPS, signs it with Developer ID, has Apple notarize it, and writes `dist/Cloak-GPS-<version>.zip`. Send that zip any way you like (AirDrop, a cloud drive, a message). On the other Mac it opens like any downloaded app: unzip, drag to Applications, double-click, and click **Open** once. It needs Xcode signed in to the Apple Developer account (Developer ID signing and notarization are included in the membership).
+
+Mac apps on TestFlight and the Mac App Store must be sandboxed, and a sandboxed app can't run Xcode's `devicectl`, so Cloak GPS can't be distributed there.
+
 ## From Terminal (optional)
 
 `scripts/cloak-gps` does the same thing from the command line. Put it on your PATH once:
