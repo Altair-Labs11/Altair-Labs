@@ -2,7 +2,6 @@ import Foundation
 import MapKit
 
 /// Suggests addresses and places as you type, like Apple Maps' search box.
-/// Used by Cloak's GPS screen on iPhone and by the Cloak GPS Mac app.
 @MainActor
 final class AddressCompleter: NSObject, ObservableObject, MKLocalSearchCompleterDelegate {
     /// Bind the search field to this; suggestions update as it changes.
@@ -57,11 +56,7 @@ final class AddressCompleter: NSObject, ObservableObject, MKLocalSearchCompleter
     }
 
     private static func coordinate(of item: MKMapItem) -> CLLocationCoordinate2D {
-        if #available(iOS 26, macOS 26, *) {
-            return item.location.coordinate
-        } else {
-            return item.placemark.coordinate
-        }
+        item.location.coordinate
     }
 
     // MARK: MKLocalSearchCompleterDelegate (called on the main thread)

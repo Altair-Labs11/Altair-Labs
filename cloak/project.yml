@@ -2,8 +2,6 @@ name: Cloak
 
 options:
   bundleIdPrefix: com.altairlabs
-  deploymentTarget:
-    iOS: "17.0"
   createIntermediateGroups: true
 
 settings:
@@ -11,113 +9,17 @@ settings:
     MARKETING_VERSION: 1.0.0
     CURRENT_PROJECT_VERSION: 1
     SWIFT_VERSION: 5.9
-    # Set this to your Apple Developer Team ID (Network Extensions need a paid account).
-    DEVELOPMENT_TEAM: KR89YTK5QX
-    CODE_SIGN_STYLE: Automatic
-
-packages:
-  # Vendored copy of wireguard-apple 1.0.15-26 with two patches so it builds with
-  # current Xcode and Go (see Vendor/WireGuardKit/PATCHES.md).
-  WireGuardKit:
-    path: Vendor/WireGuardKit
 
 targets:
-  Cloak:
-    type: application
-    platform: iOS
-    sources:
-      - Cloak
-      - Shared
-      - SharedUI
-    dependencies:
-      - target: CloakTunnel
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.altairlabs.cloak
-        TARGETED_DEVICE_FAMILY: "1,2"
-        # The VPN only works on a real iPhone/iPad; the Mac app is the CloakGPS target.
-        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
-        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-    info:
-      path: Cloak/Info.plist
-      properties:
-        CFBundleDisplayName: Cloak
-        UILaunchScreen:
-          UIColorName: AccentColor
-        UISupportedInterfaceOrientations:
-          - UIInterfaceOrientationPortrait
-        UISupportedInterfaceOrientations~ipad:
-          - UIInterfaceOrientationPortrait
-          - UIInterfaceOrientationPortraitUpsideDown
-          - UIInterfaceOrientationLandscapeLeft
-          - UIInterfaceOrientationLandscapeRight
-        UIUserInterfaceStyle: Dark
-        NSCameraUsageDescription: Cloak uses the camera to scan the QR code your Cloak server shows, to add that location.
-        # Lets AirDrop, Files and Mail open cloak-server.json in Cloak.
-        LSSupportsOpeningDocumentsInPlace: false
-        CFBundleDocumentTypes:
-          - CFBundleTypeName: Cloak server file
-            CFBundleTypeRole: Viewer
-            LSHandlerRank: Alternate
-            LSItemContentTypes:
-              - public.json
-    entitlements:
-      path: Cloak/Cloak.entitlements
-      properties:
-        com.apple.developer.networking.networkextension:
-          - packet-tunnel-provider
-
-  CloakTunnel:
-    type: app-extension
-    platform: iOS
-    sources:
-      - CloakTunnel
-      - Shared
-    dependencies:
-      - target: WireGuardGoBridge
-      - package: WireGuardKit
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.altairlabs.cloak.tunnel
-        TARGETED_DEVICE_FAMILY: "1,2"
-    info:
-      path: CloakTunnel/Info.plist
-      properties:
-        CFBundleDisplayName: Cloak Tunnel
-        NSExtension:
-          NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
-          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PacketTunnelProvider
-    entitlements:
-      path: CloakTunnel/CloakTunnel.entitlements
-      properties:
-        com.apple.developer.networking.networkextension:
-          - packet-tunnel-provider
-
-  # Builds wireguard-go (libwg-go.a), which WireGuardKit links against.
-  # This is the External Build System target from wireguard-apple's README:
-  # it runs `make $(ACTION)` in Sources/WireGuardKitGo. Needs Go: `brew install go`.
-  WireGuardGoBridge:
-    type: ""
-    platform: iOS
-    # Runs through env so Go is found when Xcode is opened from the Dock
-    # (GUI apps don't get Homebrew's /opt/homebrew/bin on their PATH).
-    legacy:
-      toolPath: /usr/bin/env
-      arguments: "PATH=/opt/homebrew/bin:/usr/local/bin:/usr/local/go/bin:$(PATH) /usr/bin/make $(ACTION)"
-      workingDirectory: Vendor/WireGuardKit/Sources/WireGuardKitGo
-      passSettings: true
-
-  # Mac companion: moves a connected iPhone's GPS with a map and saved places.
-  # Uses Xcode's devicectl, so it isn't sandboxed and is signed to run locally.
+  # Cloak GPS: moves a connected iPhone's GPS from this Mac, with a map,
+  # address search and saved places. Uses Xcode's devicectl, so it isn't
+  # sandboxed and is signed to run locally (no Apple Developer account needed).
   CloakGPS:
     type: application
     platform: macOS
     deploymentTarget: "26.0"
     sources:
       - CloakGPS
-      - SharedUI
     settings:
       base:
         PRODUCT_NAME: Cloak GPS
