@@ -12,13 +12,14 @@ settings:
     CURRENT_PROJECT_VERSION: 1
     SWIFT_VERSION: 5.9
     # Set this to your Apple Developer Team ID (Network Extensions need a paid account).
-    DEVELOPMENT_TEAM: ""
+    DEVELOPMENT_TEAM: KR89YTK5QX
     CODE_SIGN_STYLE: Automatic
 
 packages:
+  # Vendored copy of wireguard-apple 1.0.15-26 with two patches so it builds with
+  # current Xcode and Go (see Vendor/WireGuardKit/PATCHES.md).
   WireGuardKit:
-    url: https://git.zx2c4.com/wireguard-apple
-    exactVersion: 1.0.15-26
+    path: Vendor/WireGuardKit
 
 targets:
   Cloak:
@@ -82,11 +83,13 @@ targets:
           - packet-tunnel-provider
 
   # Builds wireguard-go (libwg-go.a), which WireGuardKit links against.
-  # Needs Go installed on the Mac: `brew install go`.
+  # This is the External Build System target from wireguard-apple's README:
+  # it runs `make $(ACTION)` in Sources/WireGuardKitGo. Needs Go: `brew install go`.
   WireGuardGoBridge:
     type: ""
     platform: iOS
     legacy:
-      toolPath: /bin/sh
-      arguments: "$(PROJECT_DIR)/scripts/build-wireguard-go.sh $(ACTION)"
+      toolPath: /usr/bin/make
+      arguments: "$(ACTION)"
+      workingDirectory: Vendor/WireGuardKit/Sources/WireGuardKitGo
       passSettings: true

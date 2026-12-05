@@ -55,10 +55,17 @@ open Cloak.xcodeproj
 ```
 
 1. In `project.yml`, set `DEVELOPMENT_TEAM` to your Team ID (or pick your team in Signing & Capabilities). Change the `com.altairlabs.cloak` bundle IDs if you need to.
-2. Xcode resolves the WireGuardKit package. The `WireGuardGoBridge` target runs `scripts/build-wireguard-go.sh`, which builds `libwg-go.a` before the tunnel extension links.
+2. WireGuardKit is vendored in `Vendor/WireGuardKit` (wireguard-apple 1.0.15-26 with two small patches for current Xcode and Go, listed in `Vendor/WireGuardKit/PATCHES.md`). The `WireGuardGoBridge` target runs `make` in `Vendor/WireGuardKit/Sources/WireGuardKitGo`, which builds `libwg-go.a` before the tunnel extension links.
 3. Run on a real iPhone (packet tunnels don't run in the Simulator). The first time you connect, iOS asks to add a VPN configuration. Tap **Allow**.
 
-If the WireGuardGoBridge step fails with "checkout not found", choose **File ▸ Packages ▸ Resolve Package Versions** and build again.
+Command-line build and install (find the device ID with `xcrun devicectl list devices`):
+
+```bash
+xcodebuild -project Cloak.xcodeproj -scheme Cloak -destination 'id=DEVICE_ID' \
+  -derivedDataPath DerivedData -allowProvisioningUpdates build
+xcrun devicectl device install app --device DEVICE_ID DerivedData/Build/Products/Debug-iphoneos/Cloak.app
+xcrun devicectl device process launch --device DEVICE_ID com.altairlabs.cloak
+```
 
 ## 3. Your other devices
 
@@ -93,7 +100,7 @@ cloak/
 ├── CloakTunnel/PacketTunnelProvider.swift   WireGuardKit adapter
 ├── Shared/TunnelSpec.swift         app ⇄ extension config contract
 ├── server/setup-cloak-server.sh    one-command WireGuard location setup
-└── scripts/build-wireguard-go.sh   used by the WireGuardGoBridge target
+└── Vendor/WireGuardKit/            patched WireGuardKit (Swift package + wireguard-go Makefile)
 ```
 
 ## Notes
