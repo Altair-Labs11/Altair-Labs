@@ -14,11 +14,24 @@ A Mac app that changes where your iPhone says it is. Pick a place on the map, pr
 
 4. **iOS 27 or later**: **Settings ▸ General ▸ Software Update**.
 5. **Paired with the Mac**: plug it in once with a cable and tap **Trust**.
-6. **Developer Mode on**: **Settings ▸ Privacy & Security ▸ Developer Mode** (the phone restarts once). The switch appears after the phone has been connected to a Mac with Xcode.
+6. **Developer Mode on** (steps below).
 
 Cloak GPS checks all of this. If the Mac is older than macOS 27 or Xcode is missing or older than 27, it shows what to update with a button (Software Update, or Xcode 27 in the Mac App Store), and it shows a connected iPhone's iOS version and warns if it's older than iOS 27. **Help** has the same links. The 27 versions are needed because the command that moves the phone's location (`devicectl device simulate location`) arrived with Xcode 27.
 
 No iPhone app, server, VPN or paid Apple Developer account is needed.
+
+## Turn on Developer Mode (once, about 5 minutes)
+
+Developer Mode is a setting on your iPhone that lets your Mac change its location. Cloak GPS has these same steps under **Help ▸ How to Turn On Developer Mode**.
+
+1. **Plug your iPhone into the Mac** with your charging cable, and unlock it.
+2. **Tap "Trust"** if your iPhone asks "Trust This Computer?", then type your passcode. (No message? You've already done this.)
+3. **Open Xcode on the Mac** and leave the iPhone plugged in for about 2 minutes. This makes the Developer Mode switch show up. You can close Xcode afterwards.
+4. **On the iPhone, open Settings ▸ Privacy & Security**, scroll all the way down, and tap **Developer Mode**.
+5. **Turn the switch on** and tap **Restart**. The iPhone turns off and back on by itself.
+6. **Unlock it and tap "Turn On"** when it asks, then type your passcode. Done!
+
+Can't find Developer Mode? Keep the iPhone plugged in and unlocked, open Xcode again, wait a bit longer, then reopen Settings. To turn it off later, go back to the same switch.
 
 ## Using it
 

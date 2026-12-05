@@ -12,12 +12,26 @@ struct CloakGPSApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .help) {
+                DeveloperModeMenuItem()
+                Divider()
                 Link("Get Xcode 27 from the Mac App Store", destination: Requirements.xcodeAppStoreURL)
                 Link("Open Software Update", destination: Requirements.softwareUpdateURL)
                 Divider()
                 Text("Needs macOS 27, Xcode 27, and an iPhone on iOS 27")
             }
         }
+
+        Window("Turn on Developer Mode", id: DeveloperModeGuide.windowID) {
+            DeveloperModeGuide()
+        }
+        .windowResizability(.contentSize)
+    }
+}
+
+private struct DeveloperModeMenuItem: View {
+    @Environment(\.openWindow) private var openWindow
+    var body: some View {
+        Button("How to Turn On Developer Mode") { openWindow(id: DeveloperModeGuide.windowID) }
     }
 }
 
@@ -132,6 +146,7 @@ struct ContentView: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var saveName = "Home"
     @State private var showingSave = false
+    @Environment(\.openWindow) private var openWindow
     @State private var macOSOK = Requirements.macOSOK
     @State private var xcodeVersion = Requirements.xcodeVersion
     private var xcodeOK: Bool { xcodeVersion.map { Requirements.major(of: $0) >= Requirements.minimumMajor } ?? false }
@@ -168,6 +183,10 @@ struct ContentView: View {
                 Label("Your iPhone needs iOS 27 or later, with Developer Mode on.", systemImage: "info.circle")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                Button("How do I turn on Developer Mode?") { openWindow(id: DeveloperModeGuide.windowID) }
+                    .buttonStyle(.link)
+                    .font(.caption)
+                    .padding(.leading, 20)
             }
 
             VStack(alignment: .leading, spacing: 6) {
