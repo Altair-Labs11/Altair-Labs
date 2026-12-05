@@ -14,7 +14,7 @@ enum PhoneError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noXcode: return "Xcode isn't installed on this Mac. Cloak GPS needs it (free in the Mac App Store)."
+        case .noXcode: return "Xcode isn't installed on this Mac. Cloak GPS needs it: choose Help ▸ Get Xcode from the Mac App Store."
         case .failed(let message): return message
         }
     }
@@ -64,6 +64,7 @@ enum PhoneControl {
             let out = Pipe(), err = Pipe()
             process.standardOutput = out
             process.standardError = err
+            guard await MainActor.run(body: { Xcode.isInstalled }) else { throw PhoneError.noXcode }
             do { try process.run() } catch { throw PhoneError.noXcode }
             let data = out.fileHandleForReading.readDataToEndOfFile()
             let errorText = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
