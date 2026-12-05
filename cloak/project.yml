@@ -50,6 +50,15 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
         UIUserInterfaceStyle: Dark
+        NSCameraUsageDescription: Cloak uses the camera to scan the QR code your Cloak server shows, to add that location.
+        # Lets AirDrop, Files and Mail open cloak-server.json in Cloak.
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Cloak server file
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.json
     entitlements:
       path: Cloak/Cloak.entitlements
       properties:

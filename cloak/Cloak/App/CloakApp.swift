@@ -16,6 +16,15 @@ struct CloakApp: App {
 }
 
 struct ContentView: View {
+    @EnvironmentObject private var store: CloakStore
+    @State private var openResult: OpenResult?
+
+    private struct OpenResult: Identifiable {
+        let id = UUID()
+        let title: String
+        let message: String
+    }
+
     var body: some View {
         TabView {
             HomeView()
@@ -26,6 +35,22 @@ struct ContentView: View {
                 .tabItem { Label("Devices", systemImage: "laptopcomputer.and.iphone") }
             SettingsView()
                 .tabItem { Label("Settings", systemImage: "gearshape.fill") }
+        }
+        // cloak-server.json opened from AirDrop, Files, Mail or the share sheet.
+        .onOpenURL { url in
+            guard url.isFileURL else { return }
+            do {
+                let server = try store.importServer(fileURL: url)
+                openResult = OpenResult(title: "\(server.flag) \(server.city) added",
+                                        message: "It's now your selected location. Tap Cloak me on the Cloak tab to connect.")
+            } catch {
+                openResult = OpenResult(title: "Couldn't add that file", message: error.localizedDescription)
+            }
+            // Opened files are copied into the app's Inbox; they hold private keys, so don't keep them.
+            if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) }
+        }
+        .alert(item: $openResult) { result in
+            Alert(title: Text(result.title), message: Text(result.message))
         }
     }
 }

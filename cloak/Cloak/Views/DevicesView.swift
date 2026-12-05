@@ -40,7 +40,9 @@ struct DevicesView: View {
                 } header: {
                     Text("Your other devices")
                 } footer: {
-                    if !store.servers.isEmpty {
+                    if let qrOnly = store.servers.first(where: { $0.peers.count < 2 }) {
+                        Text("\(qrOnly.city) was added from its QR code, which only has this iPhone's key. Open its full server file (/root/cloak-server.json) in Cloak to add other devices.")
+                    } else if !store.servers.isEmpty {
                         Text("\(store.devices.count) of \(store.slotCapacity) device slots used. Tip: add your router to cloak every device on your Wi-Fi at once.")
                     }
                 }
@@ -173,7 +175,9 @@ struct DeviceDetailView: View {
                     }
                 } else {
                     Section {
-                        Text("\(server.displayName) has no slot \(device.slot). Run `sudo cloak add-peers 5` on that server and import it again.")
+                        Text(server.peers.count < 2
+                             ? "\(server.displayName) was added from its QR code, which only has this iPhone's key. Open its full server file (/root/cloak-server.json) in Cloak."
+                             : "\(server.displayName) has no slot \(device.slot). Run `sudo cloak add-peers 5` on that server and import it again.")
                             .foregroundStyle(Color.cloakWarn)
                     }
                 }

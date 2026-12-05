@@ -27,7 +27,7 @@ struct SettingsView: View {
                 } header: {
                     Text("GPS")
                 } footer: {
-                    Text("Cloak changes the location websites and apps see from your internet connection. iOS doesn't let any App Store app change the phone's GPS. A Mac connected over USB can do that with a GPX file from Cloak.")
+                    Text("Cloak changes the location websites and apps see from your internet connection. iOS doesn't let any App Store app change the phone's GPS. A Mac with Xcode can do it in one command while the phone is connected.")
                 }
 
                 Section("About") {
@@ -44,6 +44,8 @@ struct SettingsView: View {
 /// Picks any point on Earth and exports it as a GPX file, for moving the
 /// iPhone's GPS from a Mac (Xcode or pymobiledevice3).
 struct GPSSimulatorView: View {
+    @EnvironmentObject private var store: CloakStore
+    @State private var copied = false
     @State private var camera: MapCameraPosition = .automatic
     @State private var pin: CLLocationCoordinate2D?
     @State private var placeName = "Custom location"
@@ -70,6 +72,26 @@ struct GPSSimulatorView: View {
                 .listRowInsets(EdgeInsets())
             } footer: {
                 Text("Search for a place or tap the map to drop a pin.")
+            }
+
+            if !store.servers.isEmpty && results.isEmpty {
+                Section {
+                    ForEach(store.servers) { server in
+                        Button {
+                            setPin(server.coordinate, name: server.city)
+                        } label: {
+                            Label {
+                                Text(server.displayName).foregroundStyle(.primary)
+                            } icon: {
+                                Text(server.flag)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Match a location")
+                } footer: {
+                    Text("Put your GPS in the same city as your internet location, so apps see one consistent place.")
+                }
             }
 
             if !results.isEmpty {
@@ -99,19 +121,36 @@ struct GPSSimulatorView: View {
                     }
                 }
 
-                Section("Apply it from a Mac") {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("With Xcode").font(.subheadline.bold())
-                        Text("Connect this iPhone, turn on Developer Mode, run Cloak from Xcode, then choose Debug ▸ Simulate Location ▸ Add GPX File… and pick this file. Every app on the phone sees the new GPS position until you stop it.")
-                        Text("Without Xcode").font(.subheadline.bold()).padding(.top, 4)
-                        Text("pip install pymobiledevice3, then:")
-                        Text(String(format: "sudo pymobiledevice3 developer dvt simulate-location set -- %.5f %.5f", pin.latitude, pin.longitude))
-                            .font(.caption.monospaced())
-                            .textSelection(.enabled)
-                        Text("Run `… simulate-location clear` to go back to your real GPS.")
+                Section {
+                    Text(gpsCommand(for: pin))
+                        .font(.callout.monospaced())
+                        .textSelection(.enabled)
+                    Button {
+                        UIPasteboard.general.string = gpsCommand(for: pin)
+                        copied = true
+                    } label: {
+                        Label(copied ? "Copied. Paste it in Terminal on your Mac" : "Copy command for your Mac",
+                              systemImage: copied ? "checkmark" : "doc.on.doc")
                     }
-                    .font(.footnote)
-                    .padding(.vertical, 4)
+                } header: {
+                    Text("Apply it from your Mac")
+                } footer: {
+                    Text("With this iPhone connected to the Mac (cable or same Wi-Fi) and Developer Mode on, paste this in Terminal. Your clipboard reaches the Mac through Universal Clipboard. Every app on the phone sees the new position until you run `cloak-gps clear` or restart the phone. cloak-gps is in the Cloak repo's scripts folder.")
+                }
+
+                Section {
+                    DisclosureGroup("Other ways") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Without cloak-gps:").font(.subheadline.bold())
+                            Text(String(format: "xcrun devicectl device simulate location coordinate --device \"%@\" --latitude %.5f --longitude %.5f", UIDevice.current.name, pin.latitude, pin.longitude))
+                                .font(.caption.monospaced())
+                                .textSelection(.enabled)
+                            Text("With Xcode:").font(.subheadline.bold()).padding(.top, 4)
+                            Text("Run Cloak from Xcode, then choose Debug ▸ Simulate Location ▸ Add GPX File… and pick the exported GPX file.")
+                        }
+                        .font(.footnote)
+                        .padding(.vertical, 4)
+                    }
                 }
             }
         }
@@ -121,7 +160,12 @@ struct GPSSimulatorView: View {
         .onSubmit(of: .search) { Task { await search() } }
     }
 
+    private func gpsCommand(for coordinate: CLLocationCoordinate2D) -> String {
+        String(format: "cloak-gps %.5f %.5f", coordinate.latitude, coordinate.longitude)
+    }
+
     private func setPin(_ coordinate: CLLocationCoordinate2D, name: String) {
+        copied = false
         pin = coordinate
         placeName = name
         gpxURL = try? GPXExporter.file(name: name, coordinate: coordinate)

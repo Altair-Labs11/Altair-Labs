@@ -8,7 +8,7 @@ A native iOS app (SwiftUI, iOS 17+) that makes your iPhone and your other device
 |---|---|---|
 | **IP address** | Websites, streaming services, ad networks, IP lookups, most apps' region checks | ✅ Changed. All traffic goes through a WireGuard server in the city you pick. |
 | **Your other devices' IPs** | Same, on your Mac, PC, iPad, Android, Linux, router (and so TVs and consoles) | ✅ Each device gets its own key on every location, shared from the phone as a QR code or `.conf` file. |
-| **GPS** | Maps, Find My, ride-share and other apps that ask for Location Services | ⚠️ Only with a Mac. iOS gives no App Store app a way to override the system GPS. Cloak exports a GPX file for any spot on the map, and Xcode or `pymobiledevice3` applies it to a connected iPhone. |
+| **GPS** | Maps, Find My, ride-share and other apps that ask for Location Services | ⚠️ Only with a Mac. iOS gives no App Store app a way to override the system GPS. `scripts/cloak-gps Tokyo` moves a connected iPhone's GPS in one command, and Cloak copies that command for any spot or location you pick. |
 
 Kill switch (`includeAllNetworks`) and "always stay cloaked" (on-demand) keep your real IP from leaking. IPv6 is routed into the tunnel too, so it can't leak around it.
 
@@ -33,10 +33,13 @@ ssh root@SERVER_IP
 sudo bash setup-cloak-server.sh --city "Tokyo" --country JP --lat 35.68 --lon 139.69
 ```
 
-This writes `/root/cloak-server.json`. Copy it to your iPhone (AirDrop, Files, or copy and paste) and import it under **Locations ▸ +**. The file holds private keys, so treat it like a password.
+When it finishes it shows a QR code. In Cloak, tap **Scan server QR code** (or **Locations ▸ + ▸ Scan QR code**) and point the camera at it. That's it: the location is added and selected.
+
+The QR code only carries the iPhone's key. To also set up your other devices, get the full file `/root/cloak-server.json` onto the phone (`scp` it to your Mac and AirDrop it, then choose Cloak; or use **Open server file** / **Paste from clipboard**). Opening it after scanning keeps the same location and adds the extra device slots. Both hold private keys, so treat them like a password.
 
 Afterwards on the server:
 
+- `sudo cloak qr`: show the iPhone QR code again
 - `sudo cloak add-peers 5`: more device slots (import the JSON again)
 - `sudo cloak bundle`: print the JSON again
 - `sudo cloak status`: see which devices are connected
@@ -77,10 +80,24 @@ On those devices you switch locations in their own WireGuard app. Switching them
 
 ## GPS (with a Mac)
 
-**Settings ▸ GPS location**: search for a place or tap the map, then export a GPX file. Then:
+`scripts/cloak-gps` moves the GPS of an iPhone connected to your Mac (cable or same Wi-Fi, Developer Mode on). It uses Xcode's `devicectl`, so nothing else to install. Put it on your PATH once:
 
-- **Xcode:** connect the iPhone, turn on Developer Mode, run Cloak from Xcode, then choose **Debug ▸ Simulate Location ▸ Add GPX File…**
-- **No Xcode:** `pip install pymobiledevice3`, then `sudo pymobiledevice3 developer dvt simulate-location set -- LAT LON` (`… clear` to undo).
+```bash
+ln -sf "$PWD/scripts/cloak-gps" /opt/homebrew/bin/cloak-gps
+```
+
+Then:
+
+```bash
+cloak-gps Tokyo               # search for a place
+cloak-gps "Times Square"
+cloak-gps 35.68 139.69        # exact coordinates
+cloak-gps clear               # back to the real GPS
+```
+
+Every app on the phone sees the new position until you run `cloak-gps clear` or restart the phone. With several phones connected, add `--device "Name"`.
+
+From the phone: **Settings ▸ GPS location** lets you search, tap the map, or pick one of your locations ("Match a location"), then **Copy command for your Mac** and paste it in Terminal (Universal Clipboard). Or touch and hold a location in the **Locations** tab and choose **Copy Mac command to move GPS here**. The GPX export still works with Xcode's **Debug ▸ Simulate Location**.
 
 ## Project layout
 
@@ -100,6 +117,7 @@ cloak/
 ├── CloakTunnel/PacketTunnelProvider.swift   WireGuardKit adapter
 ├── Shared/TunnelSpec.swift         app ⇄ extension config contract
 ├── server/setup-cloak-server.sh    one-command WireGuard location setup
+├── scripts/cloak-gps               move a connected iPhone's GPS from a Mac in one command
 └── Vendor/WireGuardKit/            patched WireGuardKit (Swift package + wireguard-go Makefile)
 ```
 
